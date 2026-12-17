@@ -65,12 +65,23 @@
   <dialog id="formDlg" class="sheet">
     <form id="habitForm" class="sheet-body" method="dialog">
       <h2 id="formTitle">New habit</h2>
-      <label class="field">Name
-        <input name="habitName" required maxlength="40" autocomplete="off" placeholder="e.g. Drink water">
-      </label>
-      <label class="field">Emoji (optional)
-        <input name="emoji" maxlength="8" autocomplete="off" placeholder="💧">
-      </label>
+      <div class="pair name-row">
+        <label class="field">Name
+          <input name="habitName" required maxlength="40" autocomplete="off" placeholder="e.g. Drink water">
+        </label>
+        <label class="field">Emoji
+          <input name="emoji" maxlength="8" autocomplete="off" placeholder="💧">
+        </label>
+      </div>
+      <div class="pair">
+        <label class="field">Goal per day
+          <input name="target" type="number" inputmode="numeric" min="1" max="999" value="1" required>
+        </label>
+        <label class="field">Unit (optional)
+          <input name="unit" maxlength="12" autocomplete="off" placeholder="glasses">
+        </label>
+      </div>
+      <p class="muted small hint">Leave the goal at 1 for a simple check-off. With a higher goal, each tap adds 1.</p>
       <fieldset class="field">
         <legend>Color</legend>
         <div id="colors" class="colors"></div>
@@ -105,7 +116,7 @@
         <button id="calNext" class="icon-btn small" aria-label="Next month">›</button>
       </div>
       <div id="cal" class="cal"></div>
-      <p class="muted small">Tap any past day to correct it.</p>
+      <p class="muted small">Tap any day to correct it.</p>
       <div class="actions">
         <button id="dEdit" class="secondary">Edit</button>
         <button id="dArchive" class="secondary">Archive</button>

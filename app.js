@@ -6,7 +6,12 @@ const VIEW_KEY = 'habit-tracker:view';
 const WEEK_START = 0; // first column of calendars: 0 = Sunday, 1 = Monday
 const HEAT_WEEKS = 26; // weeks of history shown on each habit card
 const TOAST_MS = 4000; // how long the Undo bar stays visible
-const COLORS = ['#34c759', '#0a84ff', '#ff9f0a', '#ff375f', '#bf5af2', '#30b0c7', '#a2845e', '#8e8e93'];
+// Card colors: all dark enough for white text on top.
+const COLORS = ['#2e8b3d', '#1976d2', '#e64a19', '#d32f2f', '#8e24aa', '#00838f', '#c77800', '#546e7a'];
+// Colors used by the first version of the app, mapped to today's palette.
+const LEGACY_COLORS = { '#34c759': '#2e8b3d', '#0a84ff': '#1976d2', '#ff9f0a': '#c77800', '#ff375f': '#d32f2f',
+  '#bf5af2': '#8e24aa', '#30b0c7': '#00838f', '#a2845e': '#e64a19', '#8e8e93': '#546e7a' };
+const MAX_AMOUNT = 99999;
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const WEEK_ORDER = DAY_NAMES.map((_, i) => (i + WEEK_START) % 7);
 
@@ -25,7 +30,9 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 // ---------- Data ----------
 // state = { version: 1, habits: [ { id, name, emoji, color, days[7 booleans, Sun..Sat],
-//           archived, createdAt: "YYYY-MM-DD", done: { "YYYY-MM-DD": true } } ] }
+//           target, unit, archived, createdAt: "YYYY-MM-DD", done: { "YYYY-MM-DD": amount } } ] }
+// target is the amount that completes a day: 1 = simple check-off, 8 = e.g. eight glasses.
+// done holds the amount logged per day (older backups stored true, read as 1).
 let state = load();
 
 function load() {
@@ -47,30 +54,48 @@ function normalize(data) {
       id: typeof h.id === 'string' && h.id ? h.id : uid(),
       name: h.name.trim().slice(0, 40),
       emoji: typeof h.emoji === 'string' ? h.emoji.slice(0, 8) : '',
-      color: /^#[0-9a-f]{6}$/i.test(h.color) ? h.color : COLORS[0],
+      color: LEGACY_COLORS[h.color] || (/^#[0-9a-f]{6}$/i.test(h.color) ? h.color : COLORS[0]),
+      target: clampInt(h.target, 1, 999) || 1,
+      unit: typeof h.unit === 'string' ? h.unit.slice(0, 12) : '',
       days: Array.isArray(h.days) && h.days.length === 7 && h.days.some(Boolean) ? h.days.map(Boolean) : Array(7).fill(true),
       archived: !!h.archived,
       createdAt: DATE_RE.test(h.createdAt) ? h.createdAt : keyOf(today()),
       done: Object.fromEntries(
         Object.keys(h.done && typeof h.done === 'object' ? h.done : {})
-          .filter(k => DATE_RE.test(k) && h.done[k]).map(k => [k, true])),
+          .map(k => [k, h.done[k] === true ? 1 : clampInt(h.done[k], 0, MAX_AMOUNT)])
+          .filter(([k, amount]) => DATE_RE.test(k) && amount > 0)),
     }));
   return { version: 1, habits };
 }
 
+// Whole number within [min, max], or 0 if it isn't a number.
+function clampInt(value, min, max) {
+  const n = Math.round(Number(value));
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : 0;
+}
+
 const byId = id => state.habits.find(h => h.id === id);
 
-function setDone(id, key, value) {
+// Sets the amount logged for one day (0 clears it).
+function setAmount(id, key, amount) {
   const h = byId(id);
   if (!h) return;
-  if (value) h.done[key] = true; else delete h.done[key];
+  if (amount > 0) h.done[key] = Math.min(amount, MAX_AMOUNT); else delete h.done[key];
   save();
   render();
 }
 
 // ---------- Schedule and streaks ----------
 const isScheduled = (h, d) => h.days[d.getDay()];
-const isDone = (h, d) => !!h.done[keyOf(d)];
+const amountOn = (h, d) => h.done[keyOf(d)] || 0;
+const isDone = (h, d) => amountOn(h, d) >= h.target;
+
+// How one day looks in every grid: on = goal met, part = some progress,
+// due = scheduled but nothing logged, off = not scheduled.
+function dayState(h, d, start) {
+  const amount = amountOn(h, d);
+  return amount >= h.target ? 'on' : amount > 0 ? 'part' : isScheduled(h, d) && d >= start ? 'due' : 'off';
+}
 
 // Earliest day that matters: creation day, or an earlier day the user back-filled.
 function firstDay(h) {
@@ -115,6 +140,16 @@ function rate30(h) {
   return due ? Math.round((done / due) * 100) : null;
 }
 
+// Scheduled days before today that were not completed.
+function missedDays(h) {
+  const t = today();
+  let n = 0;
+  for (let d = firstDay(h); d < t; d = addDays(d, 1)) if (isScheduled(h, d) && !isDone(h, d)) n++;
+  return n;
+}
+
+const goalLabel = h => (h.target > 1 ? `${h.target}${h.unit ? ' ' + h.unit : ''} · ` : '') + freqLabel(h);
+
 function freqLabel(h) {
   const on = h.days.filter(Boolean).length;
   if (on === 7) return 'Every day';
@@ -153,35 +188,37 @@ function render() {
 }
 
 function rowHTML(h) {
-  const done = isDone(h, today());
-  const streak = currentStreak(h);
+  const amount = amountOn(h, today()), done = amount >= h.target, counted = h.target > 1;
   return `<li class="habit${done ? ' done' : ''}" style="--c:${h.color}" data-id="${esc(h.id)}">
-    <button class="check" data-action="toggle" aria-pressed="${done}">
+    <button class="check" data-action="log"${counted ? '' : ` aria-pressed="${done}"`}>
       <span class="row">
         <span class="emoji" aria-hidden="true">${esc(h.emoji || [...h.name][0].toUpperCase())}</span>
         <span class="text">
           <span class="name">${esc(h.name)}</span>
-          <span class="meta">${streakLabel(streak)} · ${freqLabel(h)}</span>
+          <span class="meta">${streakLabel(currentStreak(h))} · ${esc(goalLabel(h))}</span>
         </span>
-        <span class="tick" aria-hidden="true"></span>
+        ${counted ? `<span class="count"><b>${amount}</b>/${h.target}</span>` : '<span class="tick" aria-hidden="true"></span>'}
       </span>
       <span class="heat" aria-hidden="true">${heatHTML(h)}</span>
     </button>
-    <button class="more" data-action="detail" aria-label="Details for ${esc(h.name)}">›</button>
+    <span class="side">
+      ${counted ? `<button data-action="amount" aria-label="Set today's amount for ${esc(h.name)}">✎</button>` : ''}
+      <button data-action="detail" aria-label="Details for ${esc(h.name)}">›</button>
+    </span>
   </li>`;
 }
 
 const streakLabel = n => (n ? `🔥 ${n} day${n > 1 ? 's' : ''}` : 'No streak yet');
 
 // Heat map of the last HEAT_WEEKS weeks: one column per week, one row per weekday,
-// newest week on the right. on = done, due = scheduled but not done, off = not scheduled.
+// newest week on the right.
 function heatHTML(h) {
   const t = today(), start = firstDay(h);
   const thisWeek = addDays(t, -((t.getDay() - WEEK_START + 7) % 7));
   let d = addDays(thisWeek, -7 * (HEAT_WEEKS - 1));
   let html = '';
   for (let i = 0; i < HEAT_WEEKS * 7; i++, d = addDays(d, 1)) {
-    const cls = d > t ? 'future' : isDone(h, d) ? 'on' : isScheduled(h, d) && d >= start ? 'due' : 'off';
+    const cls = d > t ? 'future' : dayState(h, d, start);
     html += `<i class="${cls}${+d === +t ? ' now' : ''}"></i>`;
   }
   return html;
@@ -197,7 +234,7 @@ function renderTable(habits) {
   const rows = habits.map(h => {
     const start = firstDay(h);
     const cells = days.map(d => {
-      const cls = isDone(h, d) ? 'on' : isScheduled(h, d) && d >= start ? 'due' : 'off';
+      const cls = dayState(h, d, start);
       return `<td${now(d)}><button class="${cls}" data-action="cell" data-date="${keyOf(d)}"${d > t ? ' disabled' : ''}
         aria-label="${esc(h.name)}, ${d.getDate()}" aria-pressed="${cls === 'on'}"></button></td>`;
     }).join('');
@@ -242,17 +279,38 @@ function ringHTML(done, total) {
     </svg><span aria-label="${done} of ${total} done">${done}/${total}</span>`;
 }
 
-// One tap on a row checks it off; tapping again (or Undo) reverses it.
+// One tap on a card logs today: a check-off habit toggles, a counted habit gains 1. Undo reverses it.
 $('main').addEventListener('click', e => {
   const btn = e.target.closest('[data-action]');
   if (!btn) return;
   const h = byId(btn.closest('[data-id]').dataset.id);
-  if (btn.dataset.action === 'detail') return openDetail(h.id);
-  if (btn.dataset.action === 'cell') return setDone(h.id, btn.dataset.date, !h.done[btn.dataset.date]);
-  const key = keyOf(today()), now = !h.done[key];
-  setDone(h.id, key, now);
-  showToast(now ? `Done: ${h.name}` : `Unchecked: ${h.name}`, () => setDone(h.id, key, !now));
+  const key = keyOf(today()), before = h.done[key] || 0;
+  switch (btn.dataset.action) {
+    case 'detail': return openDetail(h.id);
+    case 'amount': return askAmount(h, key);
+    case 'cell': return editDay(h, btn.dataset.date);
+  }
+  const after = h.target > 1 ? before + 1 : before ? 0 : 1;
+  setAmount(h.id, key, after);
+  const message = h.target > 1 ? `${h.name}: ${after}/${h.target}${h.unit ? ' ' + h.unit : ''}`
+    : `${after ? 'Done' : 'Unchecked'}: ${h.name}`;
+  showToast(message, () => setAmount(h.id, key, before));
 });
+
+// Correct any day: check-off habits toggle, counted habits ask for the amount.
+function editDay(h, key) {
+  if (h.target > 1) askAmount(h, key);
+  else setAmount(h.id, key, h.done[key] ? 0 : 1);
+}
+
+function askAmount(h, key) {
+  const day = parseKey(key).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  const answer = prompt(`${h.name} · ${day}\nHow many${h.unit ? ' ' + h.unit : ''}? (goal ${h.target})`, h.done[key] || '');
+  if (answer === null) return;
+  const amount = Math.round(Number(answer));
+  if (!Number.isFinite(amount) || amount < 0) return alert('Enter a number, 0 or more.');
+  setAmount(h.id, key, amount);
+}
 
 // ---------- Undo toast ----------
 let undoFn = null, toastTimer = 0;
@@ -285,7 +343,9 @@ function openForm(id) {
   $('#formTitle').textContent = h ? 'Edit habit' : 'New habit';
   f.habitName.value = h ? h.name : '';
   f.emoji.value = h ? h.emoji : '';
-  f.color.value = h && COLORS.includes(h.color) ? h.color : COLORS[0];
+  f.target.value = h ? h.target : 1;
+  f.unit.value = h ? h.unit : '';
+  f.color.value = h && COLORS.includes(h.color) ? h.color : COLORS[state.habits.length % COLORS.length];
   const daily = !h || h.days.every(Boolean);
   f.freq.value = daily ? 'daily' : 'days';
   for (const box of f.day) box.checked = h ? h.days[+box.value] : true;
@@ -308,7 +368,13 @@ $('#habitForm').addEventListener('submit', e => {
     for (const box of f.day) if (box.checked) days[+box.value] = true;
     if (!days.some(Boolean)) return alert('Pick at least one day.');
   }
-  const fields = { name, emoji: f.emoji.value.trim(), color: f.color.value || COLORS[0], days };
+  const fields = {
+    name, days,
+    emoji: f.emoji.value.trim(),
+    color: f.color.value || COLORS[0],
+    target: clampInt(f.target.value, 1, 999) || 1,
+    unit: f.unit.value.trim(),
+  };
   if (editingId) Object.assign(byId(editingId), fields);
   else state.habits.push({ id: uid(), ...fields, archived: false, createdAt: keyOf(today()), done: {} });
   save();
@@ -335,12 +401,15 @@ function renderDetail() {
   const t = today(), rate = rate30(h);
   $('#detailDlg').style.setProperty('--c', h.color);
   $('#dTitle').textContent = `${h.emoji} ${h.name}`.trim();
-  $('#dFreq').textContent = freqLabel(h) + (h.archived ? ' · Archived' : '');
+  const total = Object.values(h.done).reduce((sum, amount) => sum + amount, 0);
+  $('#dFreq').textContent = goalLabel(h) + (h.target > 1 ? ` · ${total} in total` : '') + (h.archived ? ' · Archived' : '');
   $('#dArchive').textContent = h.archived ? 'Unarchive' : 'Archive';
   $('#dStats').innerHTML = [
     [currentStreak(h), 'Current streak'],
     [longestStreak(h), 'Longest streak'],
-    [Object.keys(h.done).length, 'Total check-offs'],
+    [Object.values(h.done).filter(amount => amount >= h.target).length, 'Days completed'],
+    [missedDays(h), 'Days missed'],
+    [Math.round((t - firstDay(h)) / 864e5) + 1, 'Days since start'],
     [rate === null ? '–' : rate + '%', 'Last 30 days'],
   ].map(([value, label]) => `<div class="stat"><b>${value}</b><span>${label}</span></div>`).join('');
 
@@ -357,11 +426,7 @@ function calendarHTML(h, month) {
   let html = WEEK_ORDER.map(i => `<span class="wd">${DAY_NAMES[i][0]}</span>`).join('') + '<span></span>'.repeat(blanks);
   for (let day = 1; day <= count; day++) {
     const d = new Date(y, m, day);
-    const cls = [
-      isDone(h, d) ? 'done' : isScheduled(h, d) && d >= start && d < t ? 'missed' : '',
-      isScheduled(h, d) ? 'due' : '',
-      +d === +t ? 'today' : '',
-    ].join(' ');
+    const cls = dayState(h, d, start) + (+d === +t ? ' today' : '');
     html += `<button class="${cls}" data-date="${keyOf(d)}"${d > t ? ' disabled' : ''}>${day}</button>`;
   }
   return html;
@@ -369,7 +434,7 @@ function calendarHTML(h, month) {
 
 $('#cal').addEventListener('click', e => {
   const cell = e.target.closest('[data-date]');
-  if (cell) setDone(detailId, cell.dataset.date, !byId(detailId).done[cell.dataset.date]);
+  if (cell) editDay(byId(detailId), cell.dataset.date);
 });
 
 function shiftMonth(n) {
@@ -410,10 +475,10 @@ $('#settingsBtn').addEventListener('click', () => {
   const archived = state.habits.filter(h => h.archived);
   $('#noArchived').hidden = archived.length > 0;
   $('#archived').innerHTML = archived.map(h =>
-    `<li class="habit" style="--c:${h.color}" data-id="${esc(h.id)}"><button class="check">
+    `<li class="habit" style="--c:${h.color}" data-id="${esc(h.id)}"><button class="check"><span class="row">
        <span class="emoji" aria-hidden="true">${esc(h.emoji || [...h.name][0].toUpperCase())}</span>
-       <span class="text"><span class="name">${esc(h.name)}</span><span class="meta">${freqLabel(h)}</span></span>
-     </button></li>`).join('');
+       <span class="text"><span class="name">${esc(h.name)}</span><span class="meta">${esc(goalLabel(h))}</span></span>
+     </span></button></li>`).join('');
   $('#settingsDlg').showModal();
 });
 

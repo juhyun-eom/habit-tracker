@@ -43,8 +43,10 @@ The hosting only delivers the app's files. Your habit data never leaves the phon
 - **Month** shows every habit against every day of the month in one table. Scroll sideways for earlier days;
   tap a square to check or uncheck that day.
 - **Tap a habit** to mark it done for today. Tap again, or tap **Undo**, to reverse it.
+- **Counted habits** (goal above 1, for example 8 glasses): each tap adds 1 and **Undo** takes it back.
+  Tap **✎** to type today's amount. The day counts as done once the goal is reached; lighter squares mean partial progress.
 - **Tap ›** on a habit for streaks, a month calendar, and Edit / Archive / Delete.
-  Tap any past day in the calendar to correct it.
+  Tap any day in the calendar to correct it.
 - **⚙︎** holds Export JSON, Import JSON and the archived habits.
 
 ## Defaults chosen (easy to change)
@@ -77,12 +79,12 @@ Use the built-in **Reminders** or **Clock** app, or a **Shortcuts** automation
 - App updates appear the second time you open the app after a deploy. Bump `CACHE` in `sw.js` when you change files.
 - Habits are listed in creation order; there is no reordering.
 - No haptic feedback (Safari does not offer it to web apps).
-- Changing a habit's days re-evaluates its past streaks under the new schedule.
+- Changing a habit's days or daily goal re-evaluates its past streaks under the new settings.
 
 ## Possible next features
 
 - Drag to reorder habits
-- "X times per week" goals and countable habits (for example 8 glasses)
+- "X times per week" goals, and charts for counted habits
 - Merge on import, and an automatic backup reminder
 - Notes per day
 - Web push reminders (would need a small server)
