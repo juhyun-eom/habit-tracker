@@ -5,6 +5,7 @@ const STORAGE_KEY = 'habit-tracker:v1';
 const VIEW_KEY = 'habit-tracker:view';
 const WEEK_START = 0; // first column of calendars: 0 = Sunday, 1 = Monday
 const HEAT_WEEKS = 26; // weeks of history shown on each habit card
+const HEAT_WEEKS_TYPED = 14; // fewer, larger squares for habits with types, so each square can show its type
 const TOAST_MS = 4000; // how long the Undo bar stays visible
 // Card colors: all dark enough for white text on top.
 const COLORS = ['#2e8b3d', '#1976d2', '#e64a19', '#d32f2f', '#8e24aa', '#00838f', '#c77800', '#546e7a'];
@@ -237,7 +238,7 @@ function rowHTML(h) {
         </span>
         ${status}
       </span>
-      <span class="heat" aria-hidden="true">${heatHTML(h)}</span>
+      <span class="heat${hasKinds(h) ? ' typed' : ''}" aria-hidden="true">${heatHTML(h)}</span>
     </button>
     <span class="side">
       ${counted ? `<button data-action="amount" aria-label="Set today's amount for ${esc(h.name)}">✎</button>` : ''}
@@ -248,16 +249,17 @@ function rowHTML(h) {
 
 const streakLabel = n => (n ? `🔥 ${n} day${n > 1 ? 's' : ''}` : 'No streak yet');
 
-// Heat map of the last HEAT_WEEKS weeks: one column per week, one row per weekday,
-// newest week on the right.
+// Heat map of recent weeks: one column per week, one row per weekday, newest week on the right.
+// Habits with types get larger squares, each showing the type's icon or first letter.
 function heatHTML(h) {
   const t = today(), start = firstDay(h);
   const thisWeek = addDays(t, -((t.getDay() - WEEK_START + 7) % 7));
-  let d = addDays(thisWeek, -7 * (HEAT_WEEKS - 1));
+  const typed = hasKinds(h), weeks = typed ? HEAT_WEEKS_TYPED : HEAT_WEEKS;
+  let d = addDays(thisWeek, -7 * (weeks - 1));
   let html = '';
-  for (let i = 0; i < HEAT_WEEKS * 7; i++, d = addDays(d, 1)) {
+  for (let i = 0; i < weeks * 7; i++, d = addDays(d, 1)) {
     const cls = d > t ? 'future' : dayState(h, d, start);
-    html += `<i class="${cls}${+d === +t ? ' now' : ''}"></i>`;
+    html += `<i class="${cls}${+d === +t ? ' now' : ''}">${typed ? esc(cellMark(h, d)) : ''}</i>`;
   }
   return html;
 }

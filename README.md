@@ -46,7 +46,7 @@ The hosting only delivers the app's files. Your habit data never leaves the phon
 - **Counted habits** (goal above 1, for example 8 glasses): each tap adds 1 and **Undo** takes it back.
   Tap **✎** to type today's amount. The day counts as done once the goal is reached; lighter squares mean partial progress.
 - **Types** (a sub-tracker, for example Workout: `🏃 Run, 🧘 Yoga, Weights`): tapping the habit asks which type
-  it was. The type's icon or first letter then shows in the Month table and the calendar, and the detail view
+  it was. The type's icon or first letter then shows on the card's squares, in the Month table and the calendar, and the detail view
   breaks the history down by type.
 - **Colors:** pick a preset or tap the rainbow swatch for any color; text switches to dark on light colors.
 - **Tap ›** on a habit for streaks, a month calendar, and Edit / Archive / Delete.

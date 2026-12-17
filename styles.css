@@ -149,6 +149,20 @@ main {
 .heat .part { background: color-mix(in srgb, var(--ink) 60%, transparent); }
 .heat .due { background: color-mix(in srgb, var(--ink) 28%, transparent); }
 .heat .off { background: color-mix(in srgb, var(--ink) 12%, transparent); }
+/* Larger squares that each show a type's icon or first letter */
+.heat.typed { gap: 3px; container-type: inline-size; }
+.heat.typed i {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 4px;
+  color: var(--c);
+  font-size: 10px;
+  font-size: 3.7cqw; /* scales with the card's width */
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1;
+}
 .heat .now { outline: 1.5px solid var(--ink); outline-offset: 1px; }
 
 /* Today's status: a tick for check-off habits, "3/8" for counted ones */

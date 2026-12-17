@@ -1,7 +1,7 @@
 // Service worker: makes the app open with no network.
 // Strategy: answer from the cache at once, refresh the cache in the background,
 // so a new version shows up the second time the app is opened after a deploy.
-const CACHE = 'habits-v4'; // bump to throw away old cached files
+const CACHE = 'habits-v5'; // bump to throw away old cached files
 const ASSETS = [
   './',
   './index.html',
