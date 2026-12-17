@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Habits">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <title>Habits</title>
+</head>
+<body>
+  <header class="top">
+    <div>
+      <p id="date" class="date"></p>
+      <h1>Today</h1>
+    </div>
+    <div id="progress" class="progress" aria-live="polite"></div>
+  </header>
+
+  <main>
+    <ul id="today" class="list"></ul>
+    <p id="empty" class="empty" hidden>No habits yet.<br>Tap <b>New habit</b> below to add one.</p>
+    <p id="restDay" class="empty" hidden>Nothing scheduled today.</p>
+    <h2 id="otherTitle" class="section" hidden>Not scheduled today</h2>
+    <ul id="other" class="list other"></ul>
+  </main>
+
+  <!-- Bottom bar: everything frequent is within thumb reach -->
+  <nav class="bottom">
+    <button id="settingsBtn" class="icon-btn" aria-label="Settings and backup">⚙︎</button>
+    <button id="addBtn" class="primary">+ New habit</button>
+  </nav>
+
+  <div id="toast" class="toast" role="status" hidden>
+    <span id="toastMsg"></span>
+    <button id="toastUndo">Undo</button>
+  </div>
+
+  <!-- Create / edit habit -->
+  <dialog id="formDlg" class="sheet">
+    <form id="habitForm" class="sheet-body" method="dialog">
+      <h2 id="formTitle">New habit</h2>
+      <label class="field">Name
+        <input name="habitName" required maxlength="40" autocomplete="off" placeholder="e.g. Drink water">
+      </label>
+      <label class="field">Emoji (optional)
+        <input name="emoji" maxlength="8" autocomplete="off" placeholder="💧">
+      </label>
+      <fieldset class="field">
+        <legend>Color</legend>
+        <div id="colors" class="colors"></div>
+      </fieldset>
+      <fieldset class="field">
+        <legend>Repeat</legend>
+        <div class="seg">
+          <label><input type="radio" name="freq" value="daily" checked><span>Every day</span></label>
+          <label><input type="radio" name="freq" value="days"><span>Specific days</span></label>
+        </div>
+        <div id="days" class="days" hidden></div>
+      </fieldset>
+      <div class="actions">
+        <button type="button" class="secondary" data-close>Cancel</button>
+        <button type="submit" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Habit detail: streaks, calendar, edit / archive / delete -->
+  <dialog id="detailDlg" class="sheet">
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <h2 id="dTitle"></h2>
+        <button class="icon-btn small" data-close aria-label="Close">✕</button>
+      </div>
+      <p id="dFreq" class="muted"></p>
+      <div id="dStats" class="stats"></div>
+      <div class="cal-head">
+        <button id="calPrev" class="icon-btn small" aria-label="Previous month">‹</button>
+        <span id="calLabel"></span>
+        <button id="calNext" class="icon-btn small" aria-label="Next month">›</button>
+      </div>
+      <div id="cal" class="cal"></div>
+      <p class="muted small">Tap any past day to correct it.</p>
+      <div class="actions">
+        <button id="dEdit" class="secondary">Edit</button>
+        <button id="dArchive" class="secondary">Archive</button>
+        <button id="dDelete" class="secondary danger">Delete</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Settings: backup + archived habits -->
+  <dialog id="settingsDlg" class="sheet">
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <h2>Settings</h2>
+        <button class="icon-btn small" data-close aria-label="Close">✕</button>
+      </div>
+      <h3 class="section">Backup</h3>
+      <div class="actions">
+        <button id="exportBtn" class="secondary">Export JSON</button>
+        <button id="importBtn" class="secondary">Import JSON</button>
+      </div>
+      <input id="importFile" type="file" accept="application/json,.json" hidden>
+      <p class="muted small">Data lives only on this device. Export regularly: deleting the
+        home-screen app or clearing Safari website data erases it.</p>
+      <h3 class="section">Archived habits</h3>
+      <ul id="archived" class="list"></ul>
+      <p id="noArchived" class="muted small">None.</p>
+    </div>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
