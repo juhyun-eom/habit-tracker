@@ -38,7 +38,7 @@
       <ul id="other" class="list other"></ul>
     </section>
 
-    <!-- Month: every habit against every day, in one table -->
+    <!-- Month: days down the side, habits across the top -->
     <section id="tableView" hidden>
       <div class="cal-head">
         <button id="tblPrev" class="icon-btn small" aria-label="Previous month">‹</button>
@@ -46,7 +46,7 @@
         <button id="tblNext" class="icon-btn small" aria-label="Next month">›</button>
       </div>
       <div id="tableWrap" class="table-wrap"></div>
-      <p class="muted small">Tap a square to check or uncheck that day. Tap a name for details.</p>
+      <p class="muted small">Tap a square to change that day. Tap a habit at the top for details.</p>
     </section>
   </main>
 
@@ -82,6 +82,10 @@
         </label>
       </div>
       <p class="muted small hint">Leave the goal at 1 for a simple check-off. With a higher goal, each tap adds 1.</p>
+      <label class="field">Types (optional, for check-off habits)
+        <input name="kinds" maxlength="200" autocomplete="off" placeholder="🏃 Run, 🧘 Yoga, Weights">
+      </label>
+      <p class="muted small hint">Separate with commas. Start with an emoji to use it as the icon; otherwise the first letter is used.</p>
       <fieldset class="field">
         <legend>Color</legend>
         <div id="colors" class="colors"></div>
@@ -117,10 +121,27 @@
       </div>
       <div id="cal" class="cal"></div>
       <p class="muted small">Tap any day to correct it.</p>
+      <div id="dKinds"></div>
       <div class="actions">
         <button id="dEdit" class="secondary">Edit</button>
         <button id="dArchive" class="secondary">Archive</button>
         <button id="dDelete" class="secondary danger">Delete</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Type picker: which kind of workout (etc.) was it? -->
+  <dialog id="kindDlg" class="sheet">
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <h2 id="kTitle"></h2>
+        <button class="icon-btn small" data-close aria-label="Close">✕</button>
+      </div>
+      <p id="kDate" class="muted"></p>
+      <div id="kinds" class="kinds"></div>
+      <div class="actions">
+        <button id="kPlain" class="secondary">Done, no type</button>
+        <button id="kClear" class="secondary danger">Clear day</button>
       </div>
     </div>
   </dialog>

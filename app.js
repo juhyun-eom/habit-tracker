@@ -18,6 +18,16 @@ const WEEK_ORDER = DAY_NAMES.map((_, i) => (i + WEEK_START) % 7);
 // ---------- Small helpers ----------
 const $ = sel => document.querySelector(sel);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const firstLetter = s => [...String(s).trim()][0].toUpperCase();
+
+// Text color that stays readable on a card of the given "#rrggbb" color.
+function inkFor(color) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255)
+    .map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#1c1c1e' : '#ffffff';
+}
+const tint = h => `--c:${h.color};--ink:${inkFor(h.color)}`; // inline style for anything drawn in a habit's color
+
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
 // ---------- Dates: local time, stored as "YYYY-MM-DD" keys ----------
@@ -30,8 +40,11 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 // ---------- Data ----------
 // state = { version: 1, habits: [ { id, name, emoji, color, days[7 booleans, Sun..Sat],
-//           target, unit, archived, createdAt: "YYYY-MM-DD", done: { "YYYY-MM-DD": amount } } ] }
+//           target, unit, archived, createdAt: "YYYY-MM-DD", done: { "YYYY-MM-DD": amount },
+//           kinds: [ { label, icon } ], tags: { "YYYY-MM-DD": label } } ] }
 // target is the amount that completes a day: 1 = simple check-off, 8 = e.g. eight glasses.
+// kinds are optional types for a check-off habit (Workout: Run, Yoga...); tags records
+// which type was done on which day, by label, so renaming a type keeps old history readable.
 // done holds the amount logged per day (older backups stored true, read as 1).
 let state = load();
 
@@ -59,6 +72,13 @@ function normalize(data) {
       unit: typeof h.unit === 'string' ? h.unit.slice(0, 12) : '',
       days: Array.isArray(h.days) && h.days.length === 7 && h.days.some(Boolean) ? h.days.map(Boolean) : Array(7).fill(true),
       archived: !!h.archived,
+      kinds: (Array.isArray(h.kinds) ? h.kinds : [])
+        .filter(k => k && typeof k.label === 'string' && k.label.trim()).slice(0, 12)
+        .map(k => ({ label: k.label.trim().slice(0, 20), icon: typeof k.icon === 'string' && k.icon ? k.icon.slice(0, 8) : firstLetter(k.label) })),
+      tags: Object.fromEntries(
+        Object.entries(h.tags && typeof h.tags === 'object' ? h.tags : {})
+          .filter(([k, label]) => DATE_RE.test(k) && typeof label === 'string' && label)
+          .map(([k, label]) => [k, label.slice(0, 20)])),
       createdAt: DATE_RE.test(h.createdAt) ? h.createdAt : keyOf(today()),
       done: Object.fromEntries(
         Object.keys(h.done && typeof h.done === 'object' ? h.done : {})
@@ -76,11 +96,14 @@ function clampInt(value, min, max) {
 
 const byId = id => state.habits.find(h => h.id === id);
 
-// Sets the amount logged for one day (0 clears it).
-function setAmount(id, key, amount) {
+// Sets the amount logged for one day (0 clears it). tag: a type label to record,
+// '' to remove the day's type, or leave out to keep whatever is there.
+function setAmount(id, key, amount, tag) {
   const h = byId(id);
   if (!h) return;
   if (amount > 0) h.done[key] = Math.min(amount, MAX_AMOUNT); else delete h.done[key];
+  if (tag && amount > 0) h.tags[key] = tag;
+  else if (tag === '' || amount <= 0) delete h.tags[key];
   save();
   render();
 }
@@ -148,6 +171,17 @@ function missedDays(h) {
   return n;
 }
 
+// Types ("sub-tracker") apply to check-off habits only.
+const hasKinds = h => h.target === 1 && h.kinds.length > 0;
+const iconFor = (h, label) => (h.kinds.find(k => k.label === label) || {}).icon || firstLetter(label);
+
+// Short text drawn inside a day's square: the type's icon, or the amount for counted habits.
+function cellMark(h, d) {
+  const key = keyOf(d);
+  if (!h.done[key]) return '';
+  return h.tags[key] ? iconFor(h, h.tags[key]) : h.target > 1 ? h.done[key] : '';
+}
+
 const goalLabel = h => (h.target > 1 ? `${h.target}${h.unit ? ' ' + h.unit : ''} · ` : '') + freqLabel(h);
 
 function freqLabel(h) {
@@ -189,7 +223,11 @@ function render() {
 
 function rowHTML(h) {
   const amount = amountOn(h, today()), done = amount >= h.target, counted = h.target > 1;
-  return `<li class="habit${done ? ' done' : ''}" style="--c:${h.color}" data-id="${esc(h.id)}">
+  const tag = h.tags[keyOf(today())];
+  const status = counted ? `<span class="count"><b>${amount}</b>/${h.target}</span>`
+    : done && tag ? `<span class="tick kind" aria-label="${esc(tag)}">${esc(iconFor(h, tag))}</span>`
+    : '<span class="tick" aria-hidden="true"></span>';
+  return `<li class="habit${done ? ' done' : ''}" style="${tint(h)}" data-id="${esc(h.id)}">
     <button class="check" data-action="log"${counted ? '' : ` aria-pressed="${done}"`}>
       <span class="row">
         <span class="emoji" aria-hidden="true">${esc(h.emoji || [...h.name][0].toUpperCase())}</span>
@@ -197,7 +235,7 @@ function rowHTML(h) {
           <span class="name">${esc(h.name)}</span>
           <span class="meta">${streakLabel(currentStreak(h))} · ${esc(goalLabel(h))}</span>
         </span>
-        ${counted ? `<span class="count"><b>${amount}</b>/${h.target}</span>` : '<span class="tick" aria-hidden="true"></span>'}
+        ${status}
       </span>
       <span class="heat" aria-hidden="true">${heatHTML(h)}</span>
     </button>
@@ -224,32 +262,31 @@ function heatHTML(h) {
   return html;
 }
 
-// Month table: one row per habit, one column per day.
+// Month table: one row per day, one column per habit.
 function renderTable(habits) {
   const t = today(), y = tableMonth.getFullYear(), m = tableMonth.getMonth();
   const days = Array.from({ length: new Date(y, m + 1, 0).getDate() }, (_, i) => new Date(y, m, i + 1));
-  const now = d => (+d === +t ? ' class="now"' : '');
+  const starts = habits.map(firstDay);
 
-  const head = days.map(d => `<th${now(d)}><small>${DAY_NAMES[d.getDay()][0]}</small>${d.getDate()}</th>`).join('');
-  const rows = habits.map(h => {
-    const start = firstDay(h);
-    const cells = days.map(d => {
-      const cls = dayState(h, d, start);
-      return `<td${now(d)}><button class="${cls}" data-action="cell" data-date="${keyOf(d)}"${d > t ? ' disabled' : ''}
-        aria-label="${esc(h.name)}, ${d.getDate()}" aria-pressed="${cls === 'on'}"></button></td>`;
+  const head = habits.map(h => `<th data-id="${esc(h.id)}" style="${tint(h)}"><button data-action="detail">
+      <span class="chip">${esc(h.emoji || firstLetter(h.name))}</span><span class="name">${esc(h.name)}</span></button></th>`).join('');
+  const rows = days.map(d => {
+    const cells = habits.map((h, i) => {
+      const cls = dayState(h, d, starts[i]);
+      return `<td data-id="${esc(h.id)}" style="${tint(h)}"><button class="${cls}" data-action="cell" data-date="${keyOf(d)}"
+        ${d > t ? 'disabled' : ''} aria-label="${esc(h.name)}, ${d.getDate()}" aria-pressed="${cls === 'on'}">${esc(cellMark(h, d))}</button></td>`;
     }).join('');
-    return `<tr style="--c:${h.color}" data-id="${esc(h.id)}">
-      <th><button data-action="detail"><span class="name">${esc(`${h.emoji} ${h.name}`.trim())}</span>
-        <span class="meta">${streakLabel(currentStreak(h))}</span></button></th>${cells}</tr>`;
+    return `<tr${+d === +t ? ' class="now"' : ''}><th><small>${DAY_NAMES[d.getDay()]}</small>${d.getDate()}</th>${cells}</tr>`;
   }).join('');
 
   $('#tblLabel').textContent = tableMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   $('#tblNext').disabled = +tableMonth === +monthOf(t);
-  $('#tableWrap').innerHTML = `<table><thead><tr><th></th>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+  $('#tableWrap').innerHTML = `<table style="min-width:${60 + habits.length * 46}px">
+    <thead><tr><th></th>${head}</tr></thead><tbody>${rows}</tbody></table>`;
 
-  if (scrollTableToToday) { // bring today's column into view once, then leave the scroll position alone
-    const wrap = $('#tableWrap'), cell = wrap.querySelector('thead .now');
-    wrap.scrollLeft = cell ? cell.offsetLeft + cell.offsetWidth * 2 - wrap.clientWidth : 0;
+  if (scrollTableToToday) { // bring today's row into view once, then leave the scroll position alone
+    const wrap = $('#tableWrap'), row = wrap.querySelector('tr.now');
+    wrap.scrollTop = row ? row.offsetTop + row.offsetHeight * 2 - wrap.clientHeight : 0;
     scrollTableToToday = false;
   }
 }
@@ -279,29 +316,75 @@ function ringHTML(done, total) {
     </svg><span aria-label="${done} of ${total} done">${done}/${total}</span>`;
 }
 
-// One tap on a card logs today: a check-off habit toggles, a counted habit gains 1. Undo reverses it.
+// One tap on a card logs today: a check-off habit toggles, a counted habit gains 1,
+// a habit with types asks which type. Undo reverses it.
 $('main').addEventListener('click', e => {
   const btn = e.target.closest('[data-action]');
   if (!btn) return;
   const h = byId(btn.closest('[data-id]').dataset.id);
-  const key = keyOf(today()), before = h.done[key] || 0;
+  const key = keyOf(today()), before = h.done[key] || 0, tagBefore = h.tags[key] || '';
   switch (btn.dataset.action) {
     case 'detail': return openDetail(h.id);
     case 'amount': return askAmount(h, key);
     case 'cell': return editDay(h, btn.dataset.date);
   }
+  if (hasKinds(h) && !before) return openKinds(h.id, key);
   const after = h.target > 1 ? before + 1 : before ? 0 : 1;
   setAmount(h.id, key, after);
   const message = h.target > 1 ? `${h.name}: ${after}/${h.target}${h.unit ? ' ' + h.unit : ''}`
     : `${after ? 'Done' : 'Unchecked'}: ${h.name}`;
-  showToast(message, () => setAmount(h.id, key, before));
+  showToast(message, () => setAmount(h.id, key, before, tagBefore));
 });
 
-// Correct any day: check-off habits toggle, counted habits ask for the amount.
+// Correct any day: check-off habits toggle, counted habits ask for the amount,
+// habits with types open the type picker.
 function editDay(h, key) {
-  if (h.target > 1) askAmount(h, key);
+  if (hasKinds(h)) openKinds(h.id, key);
+  else if (h.target > 1) askAmount(h, key);
   else setAmount(h.id, key, h.done[key] ? 0 : 1);
 }
+
+// ---------- Type picker (for habits with types) ----------
+let picking = null; // { id, key } of the day being logged
+
+function openKinds(id, key) {
+  const h = byId(id), current = h.tags[key];
+  picking = { id, key };
+  $('#kindDlg').style.cssText = tint(h);
+  $('#kTitle').textContent = `${h.emoji} ${h.name}`.trim();
+  $('#kDate').textContent = parseKey(key).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  $('#kinds').innerHTML = h.kinds.map(k =>
+    `<button data-kind="${esc(k.label)}"${k.label === current ? ' class="picked"' : ''}><b>${esc(k.icon)}</b>${esc(k.label)}</button>`).join('');
+  $('#kClear').hidden = !h.done[key];
+  $('#kindDlg').showModal();
+}
+
+// amount 1 with a type label, 1 with '' (done, no type), or 0 to clear the day.
+function pickKind(amount, label) {
+  const { id, key } = picking, h = byId(id);
+  const before = h.done[key] || 0, tagBefore = h.tags[key] || '';
+  $('#kindDlg').close();
+  setAmount(id, key, amount, label);
+  if (key === keyOf(today())) {
+    showToast(amount ? `Done: ${h.name}${label ? ' · ' + label : ''}` : `Unchecked: ${h.name}`, () => setAmount(id, key, before, tagBefore));
+  }
+}
+
+$('#kinds').addEventListener('click', e => {
+  const btn = e.target.closest('[data-kind]');
+  if (btn) pickKind(1, btn.dataset.kind);
+});
+$('#kPlain').addEventListener('click', () => pickKind(1, ''));
+$('#kClear').addEventListener('click', () => pickKind(0, ''));
+
+// "🏃 Run, Yoga" -> [{ icon: '🏃', label: 'Run' }, { icon: 'Y', label: 'Yoga' }]
+function parseKinds(text) {
+  return text.split(',').map(s => s.trim()).filter(Boolean).slice(0, 12).map(part => {
+    const m = part.match(/^(\p{Extended_Pictographic}\S*)\s+(.+)$/u);
+    return m ? { icon: m[1], label: m[2].slice(0, 20) } : { icon: firstLetter(part), label: part.slice(0, 20) };
+  });
+}
+const kindsText = h => h.kinds.map(k => (k.icon === firstLetter(k.label) ? k.label : `${k.icon} ${k.label}`)).join(', ');
 
 function askAmount(h, key) {
   const day = parseKey(key).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
@@ -332,7 +415,9 @@ $('#toastUndo').addEventListener('click', () => { const fn = undoFn; hideToast()
 let editingId = null;
 
 $('#colors').innerHTML = COLORS.map(c =>
-  `<label class="swatch" style="--c:${c}"><input type="radio" name="color" value="${c}"><span></span></label>`).join('');
+  `<label class="swatch" style="--c:${c}"><input type="radio" name="color" value="${c}"><span></span></label>`).join('')
+  + `<label class="swatch custom" id="customSwatch"><input type="color" name="customColor" value="${COLORS[0]}"
+       aria-label="Custom color"><span></span></label>`;
 $('#days').innerHTML = WEEK_ORDER.map(i =>
   `<label class="day"><input type="checkbox" name="day" value="${i}"><span>${DAY_NAMES[i]}</span></label>`).join('');
 
@@ -345,7 +430,10 @@ function openForm(id) {
   f.emoji.value = h ? h.emoji : '';
   f.target.value = h ? h.target : 1;
   f.unit.value = h ? h.unit : '';
-  f.color.value = h && COLORS.includes(h.color) ? h.color : COLORS[state.habits.length % COLORS.length];
+  f.kinds.value = h ? kindsText(h) : '';
+  const color = h ? h.color : COLORS[state.habits.length % COLORS.length];
+  f.color.value = COLORS.includes(color) ? color : ''; // '' leaves every preset unchecked
+  setCustomColor(COLORS.includes(color) ? null : color);
   const daily = !h || h.days.every(Boolean);
   f.freq.value = daily ? 'daily' : 'days';
   for (const box of f.day) box.checked = h ? h.days[+box.value] : true;
@@ -353,8 +441,24 @@ function openForm(id) {
   $('#formDlg').showModal();
 }
 
+// The last swatch is a free color picker. Passing null returns it to its unpicked look.
+function setCustomColor(color) {
+  const swatch = $('#customSwatch');
+  swatch.classList.toggle('picked', !!color);
+  if (color) {
+    swatch.style.setProperty('--c', color);
+    swatch.querySelector('input').value = color;
+  }
+}
+
 $('#habitForm').addEventListener('change', e => {
   if (e.target.name === 'freq') $('#days').hidden = e.target.value !== 'days';
+  if (e.target.name === 'color') setCustomColor(null);
+});
+
+$('#customSwatch').addEventListener('input', e => {
+  for (const radio of $('#habitForm').elements.color) radio.checked = false;
+  setCustomColor(e.target.value);
 });
 
 $('#habitForm').addEventListener('submit', e => {
@@ -371,12 +475,13 @@ $('#habitForm').addEventListener('submit', e => {
   const fields = {
     name, days,
     emoji: f.emoji.value.trim(),
-    color: f.color.value || COLORS[0],
+    color: f.color.value || f.customColor.value || COLORS[0],
+    kinds: parseKinds(f.kinds.value),
     target: clampInt(f.target.value, 1, 999) || 1,
     unit: f.unit.value.trim(),
   };
   if (editingId) Object.assign(byId(editingId), fields);
-  else state.habits.push({ id: uid(), ...fields, archived: false, createdAt: keyOf(today()), done: {} });
+  else state.habits.push({ id: uid(), ...fields, archived: false, createdAt: keyOf(today()), done: {}, tags: {} });
   save();
   render();
   $('#formDlg').close();
@@ -399,7 +504,7 @@ function renderDetail() {
   const h = byId(detailId);
   if (!h) return;
   const t = today(), rate = rate30(h);
-  $('#detailDlg').style.setProperty('--c', h.color);
+  $('#detailDlg').style.cssText = tint(h);
   $('#dTitle').textContent = `${h.emoji} ${h.name}`.trim();
   const total = Object.values(h.done).reduce((sum, amount) => sum + amount, 0);
   $('#dFreq').textContent = goalLabel(h) + (h.target > 1 ? ` · ${total} in total` : '') + (h.archived ? ' · Archived' : '');
@@ -416,6 +521,7 @@ function renderDetail() {
   $('#calLabel').textContent = calMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   $('#calNext').disabled = calMonth.getFullYear() === t.getFullYear() && calMonth.getMonth() === t.getMonth();
   $('#cal').innerHTML = calendarHTML(h, calMonth);
+  $('#dKinds').innerHTML = breakdownHTML(h, calMonth);
 }
 
 function calendarHTML(h, month) {
@@ -427,9 +533,36 @@ function calendarHTML(h, month) {
   for (let day = 1; day <= count; day++) {
     const d = new Date(y, m, day);
     const cls = dayState(h, d, start) + (+d === +t ? ' today' : '');
-    html += `<button class="${cls}" data-date="${keyOf(d)}"${d > t ? ' disabled' : ''}>${day}</button>`;
+    const mark = h.tags[keyOf(d)] ? `<small>${esc(cellMark(h, d))}</small>` : '';
+    html += `<button class="${cls}" data-date="${keyOf(d)}"${d > t ? ' disabled' : ''}>${day}${mark}</button>`;
   }
   return html;
+}
+
+// Insights for habits with types: how often each type was done, in total and in the month shown.
+function breakdownHTML(h, month) {
+  const total = {}, inMonth = {}, prefix = keyOf(month).slice(0, 7);
+  let lastKey = '';
+  for (const [key, label] of Object.entries(h.tags)) {
+    if (!h.done[key]) continue;
+    total[label] = (total[label] || 0) + 1;
+    if (key.startsWith(prefix)) inMonth[label] = (inMonth[label] || 0) + 1;
+    if (key > lastKey) lastKey = key;
+  }
+  const labels = [...new Set([...(hasKinds(h) ? h.kinds.map(k => k.label) : []), ...Object.keys(total)])]
+    .sort((a, b) => (total[b] || 0) - (total[a] || 0));
+  if (!labels.length) return '';
+
+  const all = Object.values(total).reduce((sum, n) => sum + n, 0), max = Math.max(1, ...Object.values(total));
+  const monthName = month.toLocaleDateString(undefined, { month: 'short' });
+  const rows = labels.map(label => `<div class="kind-row">
+      <b class="chip">${esc(iconFor(h, label))}</b>
+      <span class="kind-name">${esc(label)}<span class="bar"><i style="width:${((total[label] || 0) / max) * 100}%"></i></span></span>
+      <span class="kind-num"><b>${total[label] || 0}</b><small>${inMonth[label] || 0} in ${monthName}</small></span>
+    </div>`).join('');
+  const insight = all ? `Most often: ${esc(labels[0])} (${Math.round((total[labels[0]] / all) * 100)}%). Last: ${esc(h.tags[lastKey])}, ${
+    parseKey(lastKey).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}.` : 'Nothing logged with a type yet.';
+  return `<h3 class="section">By type</h3>${rows}<p class="muted small">${insight}</p>`;
 }
 
 $('#cal').addEventListener('click', e => {
@@ -475,7 +608,7 @@ $('#settingsBtn').addEventListener('click', () => {
   const archived = state.habits.filter(h => h.archived);
   $('#noArchived').hidden = archived.length > 0;
   $('#archived').innerHTML = archived.map(h =>
-    `<li class="habit" style="--c:${h.color}" data-id="${esc(h.id)}"><button class="check"><span class="row">
+    `<li class="habit" style="${tint(h)}" data-id="${esc(h.id)}"><button class="check"><span class="row">
        <span class="emoji" aria-hidden="true">${esc(h.emoji || [...h.name][0].toUpperCase())}</span>
        <span class="text"><span class="name">${esc(h.name)}</span><span class="meta">${esc(goalLabel(h))}</span></span>
      </span></button></li>`).join('');

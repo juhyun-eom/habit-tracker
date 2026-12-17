@@ -15,6 +15,7 @@ opens full screen, and works offline. It is plain HTML, CSS and JavaScript: no b
 | `sw.js` | Service worker that caches the app for offline use |
 | `manifest.webmanifest` | App name, icons and standalone display mode |
 | `icons/` | Home-screen icons |
+| `fonts/` | DM Sans (SIL Open Font License), bundled so it works offline |
 
 ## Run locally
 
@@ -40,11 +41,14 @@ The hosting only delivers the app's files. Your habit data never leaves the phon
 ## Using it
 
 - **Today** shows one card per habit with a heat map of the last 26 weeks (newest week on the right).
-- **Month** shows every habit against every day of the month in one table. Scroll sideways for earlier days;
-  tap a square to check or uncheck that day.
+- **Month** is a table with days down the side and habits across the top. Tap a square to change that day.
 - **Tap a habit** to mark it done for today. Tap again, or tap **Undo**, to reverse it.
 - **Counted habits** (goal above 1, for example 8 glasses): each tap adds 1 and **Undo** takes it back.
   Tap **✎** to type today's amount. The day counts as done once the goal is reached; lighter squares mean partial progress.
+- **Types** (a sub-tracker, for example Workout: `🏃 Run, 🧘 Yoga, Weights`): tapping the habit asks which type
+  it was. The type's icon or first letter then shows in the Month table and the calendar, and the detail view
+  breaks the history down by type.
+- **Colors:** pick a preset or tap the rainbow swatch for any color; text switches to dark on light colors.
 - **Tap ›** on a habit for streaks, a month calendar, and Edit / Archive / Delete.
   Tap any day in the calendar to correct it.
 - **⚙︎** holds Export JSON, Import JSON and the archived habits.
@@ -57,7 +61,8 @@ The hosting only delivers the app's files. Your habit data never leaves the phon
 - **Weeks start on Sunday:** change `WEEK_START` at the top of `app.js` to `1` for Monday.
 - **Import replaces** all current data (after a confirmation) rather than merging.
 - **Habits not scheduled today** are listed lower, dimmed, and can still be checked off.
-- **Colors** are the `COLORS` list at the top of `app.js`; the accent is `--accent` in `styles.css`.
+- **Preset colors** are the `COLORS` list at the top of `app.js`; the accent is `--accent` in `styles.css`.
+- **One type per day** per habit, and types apply to check-off habits only (goal of 1).
 
 ## Reminders: not included
 

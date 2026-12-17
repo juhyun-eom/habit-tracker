@@ -1,3 +1,12 @@
+/* DM Sans (SIL Open Font License, see fonts/OFL.txt), bundled so it works offline */
+@font-face {
+  font-family: "DM Sans";
+  font-style: normal;
+  font-weight: 100 1000;
+  font-display: swap;
+  src: url(fonts/dm-sans-latin-wght-normal.woff2) format("woff2");
+}
+
 /* ---------- Theme ---------- */
 :root {
   --bg: #f2f2f7;
@@ -8,8 +17,9 @@
   --accent: #2e8b3d;
   --danger: #ff3b30;
   --toast: #1c1c1e;
+  --ink: #ffffff; /* text color on top of a habit color */
   color-scheme: light dark;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -85,11 +95,11 @@ main {
 
 .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 
-/* Cards are filled with the habit's color (--c); everything on them is white. */
+/* Cards are filled with the habit's color (--c); text on them uses --ink (white or near-black). */
 .habit {
   display: flex;
   background: var(--c);
-  color: #fff;
+  color: var(--ink);
   border-radius: 16px;
   overflow: hidden;
 }
@@ -116,7 +126,7 @@ main {
   display: grid;
   place-items: center;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.22);
+  background: color-mix(in srgb, var(--ink) 22%, transparent);
   font-size: 24px;
   font-weight: 700;
 }
@@ -124,7 +134,7 @@ main {
 .text { flex: 1; min-width: 0; display: grid; gap: 4px; }
 .name { font-size: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .meta { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.habit .meta { color: rgba(255, 255, 255, 0.85); }
+.habit .meta { color: color-mix(in srgb, var(--ink) 85%, transparent); }
 
 /* Heat map: 7 rows (weekdays), one column per week */
 .heat {
@@ -135,11 +145,11 @@ main {
   gap: 2px;
 }
 .heat i { aspect-ratio: 1; border-radius: 2px; }
-.heat .on { background: #fff; }
-.heat .part { background: rgba(255, 255, 255, 0.6); }
-.heat .due { background: rgba(255, 255, 255, 0.28); }
-.heat .off { background: rgba(255, 255, 255, 0.12); }
-.heat .now { outline: 1.5px solid #fff; outline-offset: 1px; }
+.heat .on { background: var(--ink); }
+.heat .part { background: color-mix(in srgb, var(--ink) 60%, transparent); }
+.heat .due { background: color-mix(in srgb, var(--ink) 28%, transparent); }
+.heat .off { background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.heat .now { outline: 1.5px solid var(--ink); outline-offset: 1px; }
 
 /* Today's status: a tick for check-off habits, "3/8" for counted ones */
 .tick {
@@ -148,11 +158,11 @@ main {
   height: 36px;
   display: grid;
   place-items: center;
-  border: 2.5px solid #fff;
+  border: 2.5px solid var(--ink);
   border-radius: 50%;
 }
 
-.done .tick { background: #fff; }
+.done .tick { background: var(--ink); }
 .done .tick::after {
   content: "";
   width: 9px;
@@ -162,14 +172,17 @@ main {
   transform: translateY(-2px) rotate(45deg);
 }
 
+.tick.kind { border-color: var(--ink); background: var(--ink); color: var(--c); font-size: 17px; font-weight: 700; }
+.done .tick.kind::after { content: none; }
+
 .count { flex: none; font-size: 15px; font-weight: 600; opacity: 0.9; }
 .count b { font-size: 26px; }
 .done .count { opacity: 1; }
 
 /* Right-hand strip: set amount (counted habits) and details */
-.side { flex: none; width: 52px; display: flex; flex-direction: column; border-left: 1px solid rgba(255, 255, 255, 0.25); }
-.side button { flex: 1; border: 0; background: none; color: #fff; font-size: 28px; }
-.side button + button { border-top: 1px solid rgba(255, 255, 255, 0.25); }
+.side { flex: none; width: 52px; display: flex; flex-direction: column; border-left: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); }
+.side button { flex: 1; border: 0; background: none; color: var(--ink); font-size: 28px; }
+.side button + button { border-top: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); }
 .side [data-action="amount"] { font-size: 20px; }
 
 .other .habit { opacity: 0.7; }
@@ -178,66 +191,76 @@ main {
 .view-seg { margin-bottom: 14px; background: color-mix(in srgb, var(--text) 8%, transparent); }
 .view-seg span { min-height: 40px; }
 
-/* ---------- Month table ---------- */
+/* ---------- Month table: days down, habits across ---------- */
 #tableView .icon-btn { background: var(--card); }
 
+/* Scrolls both ways inside its own box so the header row and date column can stay pinned */
 .table-wrap {
-  overflow-x: auto;
+  overflow: auto;
+  max-height: calc(100dvh - 355px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  min-height: 220px;
   border-radius: 16px;
   background: var(--card);
   -webkit-overflow-scrolling: touch;
-  overscroll-behavior-x: contain;
 }
 
-.table-wrap table { border-collapse: collapse; }
-.table-wrap th, .table-wrap td { padding: 0; text-align: center; }
+.table-wrap table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+.table-wrap th, .table-wrap td { padding: 0; text-align: center; background: var(--card); }
 
-.table-wrap thead th { padding: 8px 0 4px; color: var(--muted); font-size: 13px; font-weight: 600; }
-.table-wrap thead small { display: block; font-size: 10px; font-weight: 400; }
-.table-wrap thead .now { color: var(--accent); font-weight: 700; }
+.table-wrap thead th { position: sticky; top: 0; z-index: 2; box-shadow: 0 1px 0 var(--line); }
+.table-wrap tr > th:first-child { position: sticky; left: 0; z-index: 1; width: 60px; box-shadow: 1px 0 0 var(--line); }
+.table-wrap thead th:first-child { z-index: 3; box-shadow: 1px 1px 0 var(--line); }
 
-/* First column (habit names) stays put while the days scroll sideways */
-.table-wrap tr > th:first-child {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  width: 104px;
-  min-width: 104px;
-  max-width: 104px;
-  background: var(--card);
-  box-shadow: 1px 0 0 var(--line);
-}
-
-.table-wrap tbody th button {
+.table-wrap thead button {
   display: grid;
-  gap: 2px;
+  justify-items: center;
+  gap: 3px;
   width: 100%;
-  min-height: 44px;
-  padding: 4px 6px 4px 12px;
+  padding: 8px 2px 6px;
   border: 0;
   background: none;
-  text-align: left;
 }
-.table-wrap tbody .name { font-size: 14px; }
-.table-wrap tbody .meta { font-size: 11px; }
-.table-wrap tbody tr + tr { border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+.table-wrap thead .name { max-width: 100%; font-size: 10px; font-weight: 500; color: var(--muted); }
+
+.chip {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--c);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.table-wrap tbody th { padding-left: 10px; font-size: 15px; font-weight: 600; text-align: left; white-space: nowrap; }
+.table-wrap tbody th small { display: inline-block; width: 26px; color: var(--muted); font-size: 10px; font-weight: 500; }
 
 .table-wrap td button {
-  display: block;
-  width: 26px;
-  height: 26px;
-  margin: 9px 2px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 3px auto;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: 8px;
   background: none;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
 }
-.table-wrap td .on { background: var(--c); }
-.table-wrap td .part { background: color-mix(in srgb, var(--c) 45%, transparent); }
+.table-wrap td .on { background: var(--c); color: var(--ink); }
+.table-wrap td .part { background: color-mix(in srgb, var(--c) 40%, transparent); }
 .table-wrap td .due { background: color-mix(in srgb, var(--text) 12%, transparent); }
 .table-wrap td .off { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 10%, transparent); }
-.table-wrap td.now { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .table-wrap td button:disabled { opacity: 0.35; }
+
+.table-wrap tr.now th, .table-wrap tr.now td { background: color-mix(in srgb, var(--accent) 16%, var(--card)); }
+.table-wrap tr.now th { color: var(--accent); }
 
 .section {
   margin: 24px 4px 8px;
@@ -292,6 +315,9 @@ main {
   background: var(--card);
   font-size: 24px;
 }
+
+/* Arrows and symbols look better in the system font than in DM Sans */
+.icon-btn, .side button { font-family: -apple-system, system-ui, sans-serif; }
 
 .icon-btn.small { width: 44px; height: 44px; border-radius: 50%; background: var(--bg); font-size: 20px; }
 .icon-btn:disabled { opacity: 0.3; }
@@ -378,7 +404,13 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
 
 .colors { display: flex; flex-wrap: wrap; gap: 12px; }
 .swatch span { display: block; width: 44px; height: 44px; border-radius: 50%; background: var(--c); }
-.swatch input:checked + span { box-shadow: 0 0 0 3px var(--card), 0 0 0 6px var(--c); }
+.swatch input:checked + span, .swatch.picked span { box-shadow: 0 0 0 3px var(--card), 0 0 0 6px var(--c); }
+
+/* Last swatch: a rainbow until a custom color is picked; the real color input lies invisible on top */
+.swatch.custom { position: relative; }
+.swatch.custom input { inset: 0; width: 100%; height: 100%; pointer-events: auto; }
+.swatch.custom span { background: conic-gradient(#e53935, #fdd835, #43a047, #00acc1, #1e88e5, #8e24aa, #e53935); }
+.swatch.custom.picked span { background: var(--c); }
 
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .name-row { grid-template-columns: 1fr 84px; }
@@ -423,6 +455,33 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
 
 .cal .due { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
 .cal .part { color: var(--text); background: color-mix(in srgb, var(--c) 40%, transparent); }
-.cal .on { background: var(--c); color: #fff; font-weight: 700; }
+.cal .on { background: var(--c); color: var(--ink); font-weight: 700; }
+.cal button small { display: block; font-size: 10px; line-height: 1.1; }
 .cal .today { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--c); }
 .cal button:disabled { opacity: 0.35; }
+
+/* ---------- Types: picker and breakdown ---------- */
+.kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.kinds button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--c) 16%, var(--card));
+  font-size: 17px;
+  font-weight: 600;
+  text-align: left;
+}
+.kinds button b { font-size: 22px; }
+.kinds .picked { background: var(--c); color: var(--ink); }
+
+.kind-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.kind-name { flex: 1; min-width: 0; display: grid; gap: 5px; font-size: 15px; font-weight: 600; }
+.bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text) 8%, transparent); }
+.bar i { display: block; height: 100%; border-radius: 3px; background: var(--c); }
+.kind-num { flex: none; display: grid; justify-items: end; }
+.kind-num b { font-size: 17px; }
+.kind-num small { color: var(--muted); font-size: 12px; }
