@@ -39,6 +39,9 @@ The hosting only delivers the app's files. Your habit data never leaves the phon
 
 ## Using it
 
+- **Today** shows one card per habit with a heat map of the last 26 weeks (newest week on the right).
+- **Month** shows every habit against every day of the month in one table. Scroll sideways for earlier days;
+  tap a square to check or uncheck that day.
 - **Tap a habit** to mark it done for today. Tap again, or tap **Undo**, to reverse it.
 - **Tap ›** on a habit for streaks, a month calendar, and Edit / Archive / Delete.
   Tap any past day in the calendar to correct it.
@@ -48,6 +51,7 @@ The hosting only delivers the app's files. Your habit data never leaves the phon
 
 - **Streak rule:** a done day adds 1, a missed scheduled day resets it, unscheduled days are skipped,
   and today does not count as missed until it is over. See `currentStreak` in `app.js`.
+- **Heat map length:** `HEAT_WEEKS` at the top of `app.js`.
 - **Weeks start on Sunday:** change `WEEK_START` at the top of `app.js` to `1` for Monday.
 - **Import replaces** all current data (after a confirmation) rather than merging.
 - **Habits not scheduled today** are listed lower, dimmed, and can still be checked off.
@@ -80,5 +84,5 @@ Use the built-in **Reminders** or **Clock** app, or a **Shortcuts** automation
 - Drag to reorder habits
 - "X times per week" goals and countable habits (for example 8 glasses)
 - Merge on import, and an automatic backup reminder
-- Notes per day, and a year heat-map
+- Notes per day
 - Web push reminders (would need a small server)

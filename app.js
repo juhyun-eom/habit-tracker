@@ -2,7 +2,9 @@
 
 // ---------- Settings (easy to change) ----------
 const STORAGE_KEY = 'habit-tracker:v1';
+const VIEW_KEY = 'habit-tracker:view';
 const WEEK_START = 0; // first column of calendars: 0 = Sunday, 1 = Monday
+const HEAT_WEEKS = 26; // weeks of history shown on each habit card
 const TOAST_MS = 4000; // how long the Undo bar stays visible
 const COLORS = ['#34c759', '#0a84ff', '#ff9f0a', '#ff375f', '#bf5af2', '#30b0c7', '#a2845e', '#8e8e93'];
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -121,7 +123,12 @@ function freqLabel(h) {
   return WEEK_ORDER.filter(i => h.days[i]).map(i => DAY_NAMES[i]).join(' ');
 }
 
-// ---------- Today screen ----------
+// ---------- Main screen: "Today" cards or "Month" table ----------
+const monthOf = d => new Date(d.getFullYear(), d.getMonth(), 1);
+let view = localStorage.getItem(VIEW_KEY) === 'table' ? 'table' : 'cards';
+let tableMonth = monthOf(today());
+let scrollTableToToday = true;
+
 function render() {
   const t = today();
   $('#date').textContent = t.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
@@ -135,6 +142,11 @@ function render() {
   $('#otherTitle').hidden = !other.length;
   $('#empty').hidden = active.length > 0;
   $('#restDay').hidden = !(active.length && !due.length);
+
+  for (const radio of document.getElementsByName('view')) radio.checked = radio.value === view;
+  $('#cardsView').hidden = view !== 'cards';
+  $('#tableView').hidden = view !== 'table' || !active.length;
+  if (view === 'table') renderTable(active);
   $('#progress').innerHTML = due.length ? ringHTML(due.filter(h => isDone(h, t)).length, due.length) : '';
 
   if (detailId) renderDetail();
@@ -145,27 +157,80 @@ function rowHTML(h) {
   const streak = currentStreak(h);
   return `<li class="habit${done ? ' done' : ''}" style="--c:${h.color}" data-id="${esc(h.id)}">
     <button class="check" data-action="toggle" aria-pressed="${done}">
-      <span class="emoji" aria-hidden="true">${esc(h.emoji || [...h.name][0].toUpperCase())}</span>
-      <span class="text">
-        <span class="name">${esc(h.name)}</span>
-        <span class="meta">${streak ? `🔥 ${streak} day${streak > 1 ? 's' : ''}` : 'No streak yet'} · ${freqLabel(h)}</span>
-        <span class="week" aria-hidden="true">${weekDotsHTML(h)}</span>
+      <span class="row">
+        <span class="emoji" aria-hidden="true">${esc(h.emoji || [...h.name][0].toUpperCase())}</span>
+        <span class="text">
+          <span class="name">${esc(h.name)}</span>
+          <span class="meta">${streakLabel(streak)} · ${freqLabel(h)}</span>
+        </span>
+        <span class="tick" aria-hidden="true"></span>
       </span>
-      <span class="tick" aria-hidden="true"></span>
+      <span class="heat" aria-hidden="true">${heatHTML(h)}</span>
     </button>
     <button class="more" data-action="detail" aria-label="Details for ${esc(h.name)}">›</button>
   </li>`;
 }
 
-// Last 7 days, oldest first: filled = done, hollow = scheduled but not done, faint = not scheduled.
-function weekDotsHTML(h) {
-  const t = today();
+const streakLabel = n => (n ? `🔥 ${n} day${n > 1 ? 's' : ''}` : 'No streak yet');
+
+// Heat map of the last HEAT_WEEKS weeks: one column per week, one row per weekday,
+// newest week on the right. on = done, due = scheduled but not done, off = not scheduled.
+function heatHTML(h) {
+  const t = today(), start = firstDay(h);
+  const thisWeek = addDays(t, -((t.getDay() - WEEK_START + 7) % 7));
+  let d = addDays(thisWeek, -7 * (HEAT_WEEKS - 1));
   let html = '';
-  for (let i = 6; i >= 0; i--) {
-    const d = addDays(t, -i);
-    html += `<i class="${isDone(h, d) ? 'on' : isScheduled(h, d) ? 'due' : 'off'}"></i>`;
+  for (let i = 0; i < HEAT_WEEKS * 7; i++, d = addDays(d, 1)) {
+    const cls = d > t ? 'future' : isDone(h, d) ? 'on' : isScheduled(h, d) && d >= start ? 'due' : 'off';
+    html += `<i class="${cls}${+d === +t ? ' now' : ''}"></i>`;
   }
   return html;
+}
+
+// Month table: one row per habit, one column per day.
+function renderTable(habits) {
+  const t = today(), y = tableMonth.getFullYear(), m = tableMonth.getMonth();
+  const days = Array.from({ length: new Date(y, m + 1, 0).getDate() }, (_, i) => new Date(y, m, i + 1));
+  const now = d => (+d === +t ? ' class="now"' : '');
+
+  const head = days.map(d => `<th${now(d)}><small>${DAY_NAMES[d.getDay()][0]}</small>${d.getDate()}</th>`).join('');
+  const rows = habits.map(h => {
+    const start = firstDay(h);
+    const cells = days.map(d => {
+      const cls = isDone(h, d) ? 'on' : isScheduled(h, d) && d >= start ? 'due' : 'off';
+      return `<td${now(d)}><button class="${cls}" data-action="cell" data-date="${keyOf(d)}"${d > t ? ' disabled' : ''}
+        aria-label="${esc(h.name)}, ${d.getDate()}" aria-pressed="${cls === 'on'}"></button></td>`;
+    }).join('');
+    return `<tr style="--c:${h.color}" data-id="${esc(h.id)}">
+      <th><button data-action="detail"><span class="name">${esc(`${h.emoji} ${h.name}`.trim())}</span>
+        <span class="meta">${streakLabel(currentStreak(h))}</span></button></th>${cells}</tr>`;
+  }).join('');
+
+  $('#tblLabel').textContent = tableMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  $('#tblNext').disabled = +tableMonth === +monthOf(t);
+  $('#tableWrap').innerHTML = `<table><thead><tr><th></th>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+
+  if (scrollTableToToday) { // bring today's column into view once, then leave the scroll position alone
+    const wrap = $('#tableWrap'), cell = wrap.querySelector('thead .now');
+    wrap.scrollLeft = cell ? cell.offsetLeft + cell.offsetWidth * 2 - wrap.clientWidth : 0;
+    scrollTableToToday = false;
+  }
+}
+
+function showTable(month) {
+  tableMonth = month;
+  scrollTableToToday = true;
+  render();
+}
+$('#tblPrev').addEventListener('click', () => showTable(new Date(tableMonth.getFullYear(), tableMonth.getMonth() - 1, 1)));
+$('#tblNext').addEventListener('click', () => showTable(new Date(tableMonth.getFullYear(), tableMonth.getMonth() + 1, 1)));
+
+for (const radio of document.getElementsByName('view')) {
+  radio.addEventListener('change', () => {
+    view = radio.value;
+    localStorage.setItem(VIEW_KEY, view);
+    showTable(monthOf(today()));
+  });
 }
 
 function ringHTML(done, total) {
@@ -183,6 +248,7 @@ $('main').addEventListener('click', e => {
   if (!btn) return;
   const h = byId(btn.closest('[data-id]').dataset.id);
   if (btn.dataset.action === 'detail') return openDetail(h.id);
+  if (btn.dataset.action === 'cell') return setDone(h.id, btn.dataset.date, !h.done[btn.dataset.date]);
   const key = keyOf(today()), now = !h.done[key];
   setDone(h.id, key, now);
   showToast(now ? `Done: ${h.name}` : `Unchecked: ${h.name}`, () => setDone(h.id, key, !now));

@@ -24,11 +24,30 @@
   </header>
 
   <main>
-    <ul id="today" class="list"></ul>
+    <div class="seg view-seg">
+      <label><input type="radio" name="view" value="cards"><span>Today</span></label>
+      <label><input type="radio" name="view" value="table"><span>Month</span></label>
+    </div>
     <p id="empty" class="empty" hidden>No habits yet.<br>Tap <b>New habit</b> below to add one.</p>
-    <p id="restDay" class="empty" hidden>Nothing scheduled today.</p>
-    <h2 id="otherTitle" class="section" hidden>Not scheduled today</h2>
-    <ul id="other" class="list other"></ul>
+
+    <!-- Today: one card per habit, each with a heat map of recent weeks -->
+    <section id="cardsView">
+      <ul id="today" class="list"></ul>
+      <p id="restDay" class="empty" hidden>Nothing scheduled today.</p>
+      <h2 id="otherTitle" class="section" hidden>Not scheduled today</h2>
+      <ul id="other" class="list other"></ul>
+    </section>
+
+    <!-- Month: every habit against every day, in one table -->
+    <section id="tableView" hidden>
+      <div class="cal-head">
+        <button id="tblPrev" class="icon-btn small" aria-label="Previous month">‹</button>
+        <span id="tblLabel"></span>
+        <button id="tblNext" class="icon-btn small" aria-label="Next month">›</button>
+      </div>
+      <div id="tableWrap" class="table-wrap"></div>
+      <p class="muted small">Tap a square to check or uncheck that day. Tap a name for details.</p>
+    </section>
   </main>
 
   <!-- Bottom bar: everything frequent is within thumb reach -->
