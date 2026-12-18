@@ -15,7 +15,7 @@ opens full screen, and works offline. It is plain HTML, CSS and JavaScript: no b
 | `sw.js` | Service worker that caches the app for offline use |
 | `manifest.webmanifest` | App name, icons and standalone display mode |
 | `icons/` | Home-screen icons |
-| `fonts/` | DM Sans and Patrick Hand (both SIL Open Font License), bundled so they work offline |
+| `fonts/` | DM Sans and Short Stack (both SIL Open Font License), bundled so they work offline |
 
 ## Run locally
 
