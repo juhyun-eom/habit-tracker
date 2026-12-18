@@ -3,6 +3,8 @@
 // ---------- Settings (easy to change) ----------
 const STORAGE_KEY = 'habit-tracker:v1';
 const VIEW_KEY = 'habit-tracker:view';
+const THEME_KEY = 'habit-tracker:theme'; // 'crayon' (default) or 'default' (the classic look)
+const HOLD_MS = 350; // how long to hold a card before it can be dragged
 const WEEK_START = 0; // first column of calendars: 0 = Sunday, 1 = Monday
 const HEAT_WEEKS = 26; // weeks of history shown on each habit card
 const HEAT_WEEKS_TYPED = 14; // fewer, larger squares for habits with types, so each square can show its type
@@ -212,6 +214,7 @@ function render() {
   $('#otherTitle').hidden = !other.length;
   $('#empty').hidden = active.length > 0;
   $('#restDay').hidden = !(active.length && !due.length);
+  $('#dragHint').hidden = active.length < 2;
 
   for (const radio of document.getElementsByName('view')) radio.checked = radio.value === view;
   $('#cardsView').hidden = view !== 'cards';
@@ -322,7 +325,7 @@ function ringHTML(done, total) {
 // a habit with types asks which type. Undo reverses it.
 $('main').addEventListener('click', e => {
   const btn = e.target.closest('[data-action]');
-  if (!btn) return;
+  if (!btn || Date.now() - dragEndedAt < 400) return; // ignore the tap that ends a drag
   const h = byId(btn.closest('[data-id]').dataset.id);
   const key = keyOf(today()), before = h.done[key] || 0, tagBefore = h.tags[key] || '';
   switch (btn.dataset.action) {
@@ -395,6 +398,68 @@ function askAmount(h, key) {
   const amount = Math.round(Number(answer));
   if (!Number.isFinite(amount) || amount < 0) return alert('Enter a number, 0 or more.');
   setAmount(h.id, key, amount);
+}
+
+// ---------- Reorder: hold a card, then drag it up or down ----------
+let drag = null; // { li, list, startX, startY, grab, dy, active, timer } while a finger is down on a card
+let dragEndedAt = 0;
+
+for (const list of [$('#today'), $('#other')]) {
+  list.addEventListener('pointerdown', e => {
+    const li = e.target.closest('.habit');
+    if (!li || drag || e.button > 0) return;
+    drag = { li, list, startX: e.clientX, startY: e.clientY, dy: 0, active: false };
+    drag.timer = setTimeout(() => { // held still long enough: pick the card up
+      drag.active = true;
+      drag.grab = drag.startY - li.getBoundingClientRect().top;
+      li.classList.add('dragging');
+    }, HOLD_MS);
+  });
+  list.addEventListener('contextmenu', e => e.preventDefault()); // no long-press menu on cards
+}
+
+document.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.active) { // moved before the hold finished: that's a scroll, not a drag
+    if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 8) endDrag();
+    return;
+  }
+  const { li } = drag;
+  const centre = el => { const box = el.getBoundingClientRect(); return box.top + box.height / 2; };
+  const follow = () => { // keep the card under the finger, wherever it now sits in the list
+    drag.dy += e.clientY - drag.grab - li.getBoundingClientRect().top;
+    li.style.transform = `translateY(${drag.dy}px)`;
+  };
+  follow();
+  const prev = li.previousElementSibling, next = li.nextElementSibling;
+  if (next && centre(li) > centre(next)) { next.after(li); follow(); }
+  else if (prev && centre(li) < centre(prev)) { prev.before(li); follow(); }
+
+  if (e.clientY > innerHeight - 110) scrollBy(0, 12); // near an edge: scroll the page along
+  else if (e.clientY < 90) scrollBy(0, -12);
+});
+
+document.addEventListener('pointerup', endDrag);
+document.addEventListener('pointercancel', endDrag);
+// Once a card is picked up, stop the page from scrolling under the finger.
+document.addEventListener('touchmove', e => { if (drag && drag.active) e.preventDefault(); }, { passive: false });
+
+function endDrag() {
+  if (!drag) return;
+  clearTimeout(drag.timer);
+  const { li, list, active } = drag;
+  drag = null;
+  if (!active) return;
+  li.classList.remove('dragging');
+  li.style.transform = '';
+  dragEndedAt = Date.now();
+
+  // The dragged list is a subset of all habits: refill just its slots in the new order.
+  const ids = [...list.children].map(el => el.dataset.id), moved = ids.map(byId);
+  const slots = state.habits.map((h, i) => (ids.includes(h.id) ? i : -1)).filter(i => i >= 0);
+  slots.forEach((slot, n) => { state.habits[slot] = moved[n]; });
+  save();
+  render();
 }
 
 // ---------- Undo toast ----------
@@ -606,6 +671,25 @@ $('#dDelete').addEventListener('click', () => {
 $('#detailDlg').addEventListener('close', () => { detailId = null; });
 
 // ---------- Settings: export, import, archived habits ----------
+// ---------- Theme ----------
+function applyTheme(theme) {
+  const crayon = theme !== 'default';
+  document.documentElement.dataset.theme = crayon ? 'crayon' : 'default';
+  // Color of the iPhone status bar area: paper for crayon, the system light/dark colors otherwise.
+  const [light, dark] = document.querySelectorAll('meta[name="theme-color"]');
+  light.content = crayon ? '#f6f1e7' : '#f2f2f7';
+  dark.content = crayon ? '#f6f1e7' : '#000000';
+  for (const radio of document.getElementsByName('theme')) radio.checked = radio.value === (crayon ? 'crayon' : 'default');
+}
+
+for (const radio of document.getElementsByName('theme')) {
+  radio.addEventListener('change', () => {
+    localStorage.setItem(THEME_KEY, radio.value);
+    applyTheme(radio.value);
+  });
+}
+applyTheme(localStorage.getItem(THEME_KEY));
+
 $('#settingsBtn').addEventListener('click', () => {
   const archived = state.habits.filter(h => h.archived);
   $('#noArchived').hidden = archived.length > 0;

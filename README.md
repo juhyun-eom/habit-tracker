@@ -15,7 +15,7 @@ opens full screen, and works offline. It is plain HTML, CSS and JavaScript: no b
 | `sw.js` | Service worker that caches the app for offline use |
 | `manifest.webmanifest` | App name, icons and standalone display mode |
 | `icons/` | Home-screen icons |
-| `fonts/` | DM Sans (SIL Open Font License), bundled so it works offline |
+| `fonts/` | DM Sans and Patrick Hand (both SIL Open Font License), bundled so they work offline |
 
 ## Run locally
 
@@ -51,12 +51,15 @@ The hosting only delivers the app's files. Your habit data never leaves the phon
 - **Colors:** pick a preset or tap the rainbow swatch for any color; text switches to dark on light colors.
 - **Tap ›** on a habit for streaks, a month calendar, and Edit / Archive / Delete.
   Tap any day in the calendar to correct it.
-- **⚙︎** holds Export JSON, Import JSON and the archived habits.
+- **Reorder:** hold a habit card for a moment, then drag it up or down. The Month table follows the same order.
+- **⚙︎** holds the look (Crayon or Classic), Export JSON, Import JSON and the archived habits.
 
 ## Defaults chosen (easy to change)
 
 - **Streak rule:** a done day adds 1, a missed scheduled day resets it, unscheduled days are skipped,
   and today does not count as missed until it is over. See `currentStreak` in `app.js`.
+- **Look:** the crayon sketchbook theme is the default; switch to Classic in ⚙︎. The whole theme is one block at the
+  end of `styles.css`.
 - **Heat map length:** `HEAT_WEEKS` at the top of `app.js`.
 - **Weeks start on Sunday:** change `WEEK_START` at the top of `app.js` to `1` for Monday.
 - **Import replaces** all current data (after a confirmation) rather than merging.
@@ -82,13 +85,11 @@ Use the built-in **Reminders** or **Clock** app, or a **Shortcuts** automation
 - The home-screen app and the Safari tab keep **separate** data on iOS. Use export/import to move between them.
 - Tested in Chromium at iPhone size, not yet on a real iPhone.
 - App updates appear the second time you open the app after a deploy. Bump `CACHE` in `sw.js` when you change files.
-- Habits are listed in creation order; there is no reordering.
 - No haptic feedback (Safari does not offer it to web apps).
 - Changing a habit's days or daily goal re-evaluates its past streaks under the new settings.
 
 ## Possible next features
 
-- Drag to reorder habits
 - "X times per week" goals, and charts for counted habits
 - Merge on import, and an automatic backup reminder
 - Notes per day

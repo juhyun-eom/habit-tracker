@@ -201,6 +201,10 @@ main {
 
 .other .habit { opacity: 0.7; }
 
+/* A card that has been picked up for reordering */
+.habit { -webkit-touch-callout: none; }
+.habit.dragging { position: relative; z-index: 5; opacity: 0.95; box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35); }
+
 /* ---------- Today / Month switch ---------- */
 .view-seg { margin-bottom: 14px; background: color-mix(in srgb, var(--text) 8%, transparent); }
 .view-seg span { min-height: 40px; }
@@ -499,3 +503,84 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
 .kind-num { flex: none; display: grid; justify-items: end; }
 .kind-num b { font-size: 17px; }
 .kind-num small { color: var(--muted); font-size: 12px; }
+
+/* =====================================================================
+   Crayon sketchbook theme. Everything here only applies when
+   <html data-theme="crayon">; delete this block to remove the theme.
+   ===================================================================== */
+@font-face {
+  font-family: "Patrick Hand"; /* SIL Open Font License, see fonts/OFL-patrick-hand.txt */
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/patrick-hand-latin-400-normal.woff2) format("woff2");
+}
+
+:root[data-theme="crayon"] {
+  --bg: #f6f1e7;      /* sketchbook paper */
+  --card: #fffaf0;
+  --text: #3a2e2a;    /* soft pencil brown */
+  --muted: #857565;
+  --line: #d9cdb8;
+  --accent: #c8384a;  /* the red crayon from the icon */
+  --danger: #c8384a;
+  --toast: #3a2e2a;
+  color-scheme: light; /* paper stays light, even in dark mode */
+  font-family: "Patrick Hand", "DM Sans", -apple-system, system-ui, sans-serif;
+
+  /* Hand-drawn corners: each one a little different */
+  --wobble: 20px 26px 18px 28px / 26px 18px 28px 20px;
+  --wobble-s: 10px 14px 9px 13px / 13px 9px 14px 10px;
+  --blob: 52% 46% 55% 45% / 46% 54% 47% 53%;
+  /* Crayon strokes: a mask of slanted streaks that lets a little paper show through the color */
+  --strokes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.015 0.55' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -5 0 0 0 3.3'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='table' tableValues='0.55 1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cg transform='rotate(-35 240 240)'%3E%3Crect x='-240' y='-240' width='960' height='960' filter='url(%23f)'/%3E%3C/g%3E%3C/svg%3E");
+  /* Paper grain */
+  --paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='p' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.4 0 0 0 0 0.3 0 0 0 0 0.2 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23p)'/%3E%3C/svg%3E");
+}
+
+[data-theme="crayon"] body { background: var(--bg) var(--paper); font-size: 18px; }
+[data-theme="crayon"] .top h1 { font-size: 44px; font-weight: 400; }
+[data-theme="crayon"] .date { font-size: 18px; font-weight: 400; }
+[data-theme="crayon"] .name { font-size: 22px; font-weight: 400; }
+[data-theme="crayon"] .meta { font-size: 16px; }
+[data-theme="crayon"] .small { font-size: 15px; }
+[data-theme="crayon"] .section { font-size: 16px; font-weight: 400; letter-spacing: 0.06em; }
+[data-theme="crayon"] .sheet h2 { font-size: 30px; font-weight: 400; }
+[data-theme="crayon"] :is(.primary, .secondary, .seg span, .day span, .kinds button) { font-size: 20px; font-weight: 400; }
+[data-theme="crayon"] .table-wrap thead .name { font-size: 12px; }
+[data-theme="crayon"] .table-wrap tbody th { font-size: 17px; font-weight: 400; }
+
+/* Colored-in shapes: the color sits on a layer behind the text, scribbled with the stroke mask */
+[data-theme="crayon"] :is(.habit, .primary) { position: relative; isolation: isolate; background: none; }
+[data-theme="crayon"] :is(.habit, .primary)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--c, var(--accent));
+  -webkit-mask-image: var(--strokes);
+  mask-image: var(--strokes);
+}
+[data-theme="crayon"] .primary { color: #fff; }
+[data-theme="crayon"] :is(.habit, .primary, .secondary, .icon-btn, .stat, .seg, .table-wrap, .toast, .kinds button) { border-radius: var(--wobble); }
+[data-theme="crayon"] :is(.emoji, .chip, .field > input, .seg span, .day span, .table-wrap td button) { border-radius: var(--wobble-s); }
+[data-theme="crayon"] :is(.tick, .icon-btn.small, .swatch span, .cal button) { border-radius: var(--blob); }
+[data-theme="crayon"] .heat i { border-radius: 38% 46% 36% 48% / 46% 36% 48% 38%; }
+[data-theme="crayon"] dialog.sheet { border-radius: 30px 24px 0 0 / 24px 30px 0 0; }
+
+/* Pencil outlines on the plain (uncolored) pieces */
+[data-theme="crayon"] :is(.secondary, .icon-btn, .stat, .field > input, .table-wrap, .view-seg, .kinds button) {
+  border: 2px solid var(--text);
+  background-color: var(--card);
+}
+[data-theme="crayon"] .seg { background: var(--card); border: 2px solid var(--text); }
+[data-theme="crayon"] .seg input:checked + span { background: #f5e08a; box-shadow: none; } /* yellow crayon */
+[data-theme="crayon"] .day span { border: 2px solid var(--text); background: var(--card); }
+[data-theme="crayon"] .day input:checked + span { background: var(--accent); color: #fff; }
+[data-theme="crayon"] .kinds .picked { background-color: var(--c); }
+[data-theme="crayon"] .bottom { background: color-mix(in srgb, var(--bg) 85%, transparent); }
+[data-theme="crayon"] .progress circle { stroke-width: 6; }
+[data-theme="crayon"] dialog.sheet { border-top: 2px solid var(--text); }
+[data-theme="crayon"] .table-wrap { max-height: calc(100dvh - 395px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+[data-theme="crayon"] .seg { padding: 5px; }

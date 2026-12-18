@@ -9,10 +9,12 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Habits">
-  <link rel="apple-touch-icon" href="icons/icon-180.png?v=2">
+  <link rel="apple-touch-icon" href="icons/icon-180.png?v=3">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
   <title>Habits</title>
+  <!-- Set the look before the page paints, so there is no flash of the other theme -->
+  <script>document.documentElement.dataset.theme = localStorage.getItem('habit-tracker:theme') === 'default' ? 'default' : 'crayon';</script>
 </head>
 <body>
   <header class="top">
@@ -36,6 +38,7 @@
       <p id="restDay" class="empty" hidden>Nothing scheduled today.</p>
       <h2 id="otherTitle" class="section" hidden>Not scheduled today</h2>
       <ul id="other" class="list other"></ul>
+      <p id="dragHint" class="muted small" hidden>Hold a habit, then drag it up or down to reorder.</p>
     </section>
 
     <!-- Month: days down the side, habits across the top -->
@@ -152,6 +155,11 @@
       <div class="sheet-head">
         <h2>Settings</h2>
         <button class="icon-btn small" data-close aria-label="Close">✕</button>
+      </div>
+      <h3 class="section">Look</h3>
+      <div class="seg">
+        <label><input type="radio" name="theme" value="crayon"><span>Crayon</span></label>
+        <label><input type="radio" name="theme" value="default"><span>Classic</span></label>
       </div>
       <h3 class="section">Backup</h3>
       <div class="actions">
