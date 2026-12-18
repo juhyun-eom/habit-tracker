@@ -533,9 +533,12 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
   --wobble-s: 10px 14px 9px 13px / 13px 9px 14px 10px;
   --blob: 52% 46% 55% 45% / 46% 54% 47% 53%;
   /* Crayon strokes: a mask of slanted streaks that lets a little paper show through the color */
-  --strokes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.015 0.55' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -5 0 0 0 3.3'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='table' tableValues='0.86 1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cg transform='rotate(-35 240 240)'%3E%3Crect x='-240' y='-240' width='960' height='960' filter='url(%23f)'/%3E%3C/g%3E%3C/svg%3E");
+  --strokes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.4' numOctaves='2' seed='4' result='a'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='2' seed='9' result='b'/%3E%3CfeComposite in='a' in2='b' operator='arithmetic' k1='0' k2='1' k3='1' k4='0'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -8 0 0 0 5.9'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='table' tableValues='0.3 1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cg transform='rotate%28-32 210 210%29'%3E%3Crect x='-210' y='-210' width='840' height='840' filter='url%28%23f%29'/%3E%3C/g%3E%3C/svg%3E");
   /* Scribbled outline: a box with ragged edges, stretched over the shape being colored in */
-  --edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='200' viewBox='0 0 400 200' preserveAspectRatio='none'%3E%3Cfilter id='r' x='-5%25' y='-5%25' width='110%25' height='110%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.05 0.09' numOctaves='3' seed='7'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='13'/%3E%3C/filter%3E%3Crect x='8' y='8' width='384' height='184' rx='26' filter='url(%23r)'/%3E%3C/svg%3E");
+  --edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Cfilter id='r' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeColorMatrix in='SourceGraphic' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0' result='s'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.011' numOctaves='1' seed='7' result='slow'/%3E%3CfeDisplacementMap in='s' in2='slow' scale='7' xChannelSelector='R' yChannelSelector='G' result='d'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.16 0.3' numOctaves='2' seed='27' result='fast'/%3E%3CfeDisplacementMap in='d' in2='fast' scale='9' xChannelSelector='G' yChannelSelector='R'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' rx='18' fill='%23f00' stroke='%23000' stroke-width='18' filter='url%28%23r%29'/%3E%3C/svg%3E");
+  --edge2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Cfilter id='r' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeColorMatrix in='SourceGraphic' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0' result='s'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.011' numOctaves='1' seed='31' result='slow'/%3E%3CfeDisplacementMap in='s' in2='slow' scale='7' xChannelSelector='R' yChannelSelector='G' result='d'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.16 0.3' numOctaves='2' seed='51' result='fast'/%3E%3CfeDisplacementMap in='d' in2='fast' scale='9' xChannelSelector='G' yChannelSelector='R'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' rx='18' fill='%23f00' stroke='%23000' stroke-width='18' filter='url%28%23r%29'/%3E%3C/svg%3E");
+  --edge3: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Cfilter id='r' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeColorMatrix in='SourceGraphic' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0' result='s'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.011' numOctaves='1' seed='58' result='slow'/%3E%3CfeDisplacementMap in='s' in2='slow' scale='7' xChannelSelector='R' yChannelSelector='G' result='d'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.16 0.3' numOctaves='2' seed='78' result='fast'/%3E%3CfeDisplacementMap in='d' in2='fast' scale='9' xChannelSelector='G' yChannelSelector='R'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' rx='18' fill='%23f00' stroke='%23000' stroke-width='18' filter='url%28%23r%29'/%3E%3C/svg%3E");
+  --edge-btn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Cfilter id='r' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeColorMatrix in='SourceGraphic' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0' result='s'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.011' numOctaves='1' seed='83' result='slow'/%3E%3CfeDisplacementMap in='s' in2='slow' scale='7' xChannelSelector='R' yChannelSelector='G' result='d'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.16 0.3' numOctaves='2' seed='103' result='fast'/%3E%3CfeDisplacementMap in='d' in2='fast' scale='9' xChannelSelector='G' yChannelSelector='R'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' rx='14' fill='%23f00' stroke='%23000' stroke-width='18' filter='url%28%23r%29'/%3E%3C/svg%3E");
   /* Paper grain */
   --paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='p' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.4 0 0 0 0 0.3 0 0 0 0 0.2 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23p)'/%3E%3C/svg%3E");
 }
@@ -566,10 +569,10 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
   -webkit-mask-image: var(--strokes);
   mask-image: var(--strokes);
 }
-/* Cards are just the crayon fill, ragged at the edges like real scribbling */
+/* Cards and the main button are just the fill: straight-ish, with a rough hand-drawn edge */
 [data-theme="crayon"] .habit { overflow: visible; }
-[data-theme="crayon"] .habit::before {
-  inset: -8px;
+[data-theme="crayon"] :is(.habit, .primary)::before {
+  inset: -7px;
   border-radius: 0;
   -webkit-mask-image: var(--strokes), var(--edge);
   mask-image: var(--strokes), var(--edge);
@@ -578,6 +581,9 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
   -webkit-mask-composite: source-in;
   mask-composite: intersect;
 }
+[data-theme="crayon"] .habit:nth-child(3n+2)::before { -webkit-mask-image: var(--strokes), var(--edge2); mask-image: var(--strokes), var(--edge2); -webkit-mask-position: -90px -40px, 0 0; mask-position: -90px -40px, 0 0; }
+[data-theme="crayon"] .habit:nth-child(3n)::before { -webkit-mask-image: var(--strokes), var(--edge3); mask-image: var(--strokes), var(--edge3); -webkit-mask-position: -200px -150px, 0 0; mask-position: -200px -150px, 0 0; }
+[data-theme="crayon"] .primary::before { inset: -5px; -webkit-mask-image: var(--strokes), var(--edge-btn); mask-image: var(--strokes), var(--edge-btn); }
 [data-theme="crayon"] .list { gap: 20px; }
 [data-theme="crayon"] .check { border-radius: 18px 0 0 18px; }
 [data-theme="crayon"] .primary { color: #fff; }
