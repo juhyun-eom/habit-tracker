@@ -1,7 +1,7 @@
 // Service worker: makes the app open with no network.
 // Strategy: answer from the cache at once, refresh the cache in the background,
 // so a new version shows up the second time the app is opened after a deploy.
-const CACHE = 'habits-v8'; // bump to throw away old cached files
+const CACHE = 'habits-v9'; // bump to throw away old cached files
 const ASSETS = [
   './',
   './index.html',
@@ -17,7 +17,7 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS.map(url => new Request(url, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
@@ -33,7 +33,7 @@ self.addEventListener('fetch', event => {
   event.respondWith(
     caches.open(CACHE).then(async cache => {
       const cached = await cache.match(request, { ignoreSearch: true });
-      const fresh = fetch(request)
+      const fresh = fetch(request, { cache: 'no-cache' }) // always ask the server, never a stale browser copy
         .then(response => { if (response.ok) cache.put(request, response.clone()); return response; })
         .catch(() => cached || cache.match('./index.html'));
       return cached || fresh;
